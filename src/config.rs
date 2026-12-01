@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::PathBuf;
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
     pub color: Rgb,
@@ -36,10 +36,13 @@ impl Config {
     }
 
     pub fn load() -> Self {
-        std::fs::read_to_string(Self::path())
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default()
+        Self::try_load().unwrap_or_default()
+    }
+
+    /// Like [`Config::load`], but `None` if the file is missing or invalid.
+    pub fn try_load() -> Option<Self> {
+        let json = std::fs::read_to_string(Self::path()).ok()?;
+        serde_json::from_str(&json).ok()
     }
 
     pub fn save(&self) -> io::Result<()> {

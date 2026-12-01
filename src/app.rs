@@ -67,6 +67,8 @@ struct App {
     rescan_timer: RefCell<Option<glib::SourceId>>,
     /// Set while the UI is updated programmatically, so change handlers stay quiet.
     updating: Cell<bool>,
+    /// Picks up changes made by another instance or by hand.
+    config_monitor: RefCell<Option<gio::FileMonitor>>,
     w: Widgets,
 }
 
@@ -195,9 +197,11 @@ fn build_window(gtk_app: &adw::Application) {
         scanning: Cell::new(false),
         rescan_timer: RefCell::default(),
         updating: Cell::new(false),
+        config_monitor: RefCell::default(),
         w: Widgets { css, power, color, swatches, devices, scan_spinner, openrgb: openrgb_row, status, apply_spinner },
     });
     app.connect_signals(&rescan, &reapply);
+    app.watch_config();
     app.refresh_style();
     app.refresh_openrgb_row();
     window.present();
@@ -247,6 +251,28 @@ impl App {
 
         let app = self.clone();
         reapply.connect_clicked(move |_| app.request_apply(Scope::All));
+    }
+
+    fn watch_config(self: &Rc<Self>) {
+        let file = gio::File::for_path(Config::path());
+        let Ok(monitor) = file.monitor_file(gio::FileMonitorFlags::WATCH_MOVES, gio::Cancellable::NONE) else {
+            return;
+        };
+        let app = self.clone();
+        monitor.connect_changed(move |_, _, _, _| app.reload_config());
+        self.config_monitor.replace(Some(monitor));
+    }
+
+    /// Adopts the config on disk if it differs from ours. Our own saves are ignored that way.
+    fn reload_config(self: &Rc<Self>) {
+        let Some(config) = Config::try_load() else { return };
+        if config == *self.config.borrow() {
+            return;
+        }
+        self.config.replace(config);
+        self.sync_controls();
+        self.refresh_style();
+        self.rebuild_device_rows();
     }
 
     /// Updates the colour button and power switch from the config.
