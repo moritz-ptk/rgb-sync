@@ -177,13 +177,20 @@ pub fn discover() -> (Vec<Device>, OpenRgbStatus) {
 pub fn apply(devices: &[Device], config: &Config) -> Vec<Outcome> {
     let (hid, openrgb): (Vec<_>, Vec<_>) =
         devices.iter().partition(|d| matches!(d.backend, Backend::Hid { .. }));
+    // hidraw paths change when a device re-enumerates and may then belong to
+    // another device, so resolve them again instead of trusting the scan.
+    let current = if hid.is_empty() { Vec::new() } else { discover_hid() };
     thread::scope(|s| {
         let workers: Vec<_> = hid
             .into_iter()
             .map(|d| {
-                let Backend::Hid { driver, node } = &d.backend else { unreachable!() };
                 let color = config.output_for(d);
-                (d.name.clone(), s.spawn(move || driver.set_color(node, color)))
+                let fresh = current.iter().find(|c| c.id == d.id).map(|c| &c.backend);
+                let worker = s.spawn(move || match fresh {
+                    Some(Backend::Hid { driver, node }) => driver.set_color(node, color),
+                    _ => Err(Error::Protocol("device disconnected".into())),
+                });
+                (d.name.clone(), worker)
             })
             .collect();
         let mut outcomes = if openrgb.is_empty() { Vec::new() } else { apply_openrgb(&openrgb, config) };
