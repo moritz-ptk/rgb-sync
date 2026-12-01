@@ -50,6 +50,7 @@ impl Driver for Ak820MaxPlus {
         };
         (node.interface == Some(CONFIG_INTERFACE)).then(|| Probe {
             id: "ajazz-ak820-max-plus".into(),
+            vendor: "Ajazz",
             name: "Ajazz AK820 Max Plus".into(),
             kind: Kind::Keyboard,
             priority: u8::from(wired),

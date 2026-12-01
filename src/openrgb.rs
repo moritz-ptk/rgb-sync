@@ -33,6 +33,7 @@ pub struct Controller {
     index: u32,
     pub device_type: i32,
     pub name: String,
+    pub vendor: String,
     pub location: String,
     active_mode: i32,
     modes: Vec<Mode>,
@@ -106,8 +107,9 @@ impl Client {
         r.skip(4)?; // data size
         let device_type = r.i32()?;
         let name = r.string()?;
-        for _ in 0..4 {
-            r.string()?; // vendor, description, version, serial
+        let vendor = r.string()?;
+        for _ in 0..3 {
+            r.string()?; // description, version, serial
         }
         let location = r.string()?;
         let num_modes = r.u16()?;
@@ -120,7 +122,7 @@ impl Client {
             r.skip(matrix_len.into())?;
         }
         let num_leds = r.u16()?;
-        Ok(Controller { index, device_type, name, location, active_mode, modes, num_leds })
+        Ok(Controller { index, device_type, name, vendor, location, active_mode, modes, num_leds })
     }
 
     /// Switches the controller to its "Static" (or "Direct") mode and sets every LED to `color`.

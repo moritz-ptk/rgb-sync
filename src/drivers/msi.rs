@@ -38,6 +38,7 @@ impl Driver for MysticLight185 {
         let len = dev.get_feature(&mut buf).ok()?;
         (REPORT_LEN..=REPORT_LEN + 1).contains(&len).then(|| Probe {
             id: format!("msi-{:04x}", node.product),
+            vendor: "MSI",
             name: "MSI Mystic Light".into(),
             kind: Kind::Motherboard,
             priority: 0,

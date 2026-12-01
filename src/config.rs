@@ -1,4 +1,6 @@
 use crate::color::{Calibration, Rgb};
+use crate::device::Device;
+use crate::profiles;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -54,22 +56,24 @@ impl Config {
         !self.disabled.contains(id)
     }
 
-    pub fn calibration(&self, id: &str) -> Calibration {
-        self.calibration.get(id).copied().unwrap_or_default()
+    /// The user's calibration for `device`, or the default profile for its vendor and type.
+    pub fn calibration(&self, device: &Device) -> Calibration {
+        let default = || profiles::default_calibration(&device.vendor, device.kind);
+        self.calibration.get(&device.id).copied().unwrap_or_else(default)
     }
 
-    pub fn set_calibration(&mut self, id: &str, cal: Calibration) {
-        if cal.is_identity() {
-            self.calibration.remove(id);
+    pub fn set_calibration(&mut self, device: &Device, cal: Calibration) {
+        if cal == profiles::default_calibration(&device.vendor, device.kind) {
+            self.calibration.remove(&device.id);
         } else {
-            self.calibration.insert(id.to_owned(), cal);
+            self.calibration.insert(device.id.clone(), cal);
         }
     }
 
-    /// The colour that should be sent to the device `id`.
-    pub fn output_for(&self, id: &str) -> Rgb {
+    /// The colour that should be sent to `device`.
+    pub fn output_for(&self, device: &Device) -> Rgb {
         if self.on {
-            self.calibration(id).apply(self.color)
+            self.calibration(device).apply(self.color)
         } else {
             Rgb::BLACK
         }

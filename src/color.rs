@@ -95,10 +95,6 @@ impl Default for Calibration {
 }
 
 impl Calibration {
-    pub fn is_identity(&self) -> bool {
-        *self == Calibration::default()
-    }
-
     pub fn apply(&self, c: Rgb) -> Rgb {
         let c = c.saturate(self.saturation);
         let scale = |v: u8, gain: f64| (f64::from(v) * gain.clamp(0.0, 1.0)).round() as u8;

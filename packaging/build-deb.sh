@@ -30,8 +30,8 @@ Section: utils
 Priority: optional
 Description: One colour for all your RGB devices
  Sets a single static colour (or off) on all selected RGB devices, with
- per-device calibration. Built-in hidraw drivers for MSI Mystic Light,
- Logitech HID++ and Ajazz AK820 Max Plus; everything else via OpenRGB.
+ per-device calibration. Built-in drivers for Razer, Logitech, MSI and
+ Ajazz devices; everything else via OpenRGB.
 EOF
 echo /etc/xdg/autostart/rgb-sync-autostart.desktop > "$root/DEBIAN/conffiles"
 

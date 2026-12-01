@@ -73,6 +73,7 @@ pub enum Backend {
 pub struct Device {
     pub id: String,
     pub name: String,
+    pub vendor: String,
     pub kind: Kind,
     pub backend: Backend,
 }
@@ -111,6 +112,7 @@ pub fn discover_hid() -> Vec<Device> {
             let device = Device {
                 id: probe.id.clone(),
                 name: probe.name,
+                vendor: probe.vendor.to_owned(),
                 kind: probe.kind,
                 backend: Backend::Hid { driver, node: node.clone() },
             };
@@ -145,6 +147,7 @@ pub fn discover_openrgb(builtin: &[Device]) -> (Vec<Device>, OpenRgbStatus) {
         .map(|c| Device {
             id: format!("openrgb:{}@{}", c.name, c.location.lines().next().unwrap_or_default().trim()),
             name: c.name.clone(),
+            vendor: c.vendor,
             kind: Kind::from_openrgb(c.device_type),
             backend: Backend::OpenRgb { name: c.name, location: c.location },
         })
@@ -179,7 +182,7 @@ pub fn apply(devices: &[Device], config: &Config) -> Vec<Outcome> {
             .into_iter()
             .map(|d| {
                 let Backend::Hid { driver, node } = &d.backend else { unreachable!() };
-                let color = config.output_for(&d.id);
+                let color = config.output_for(d);
                 (d.name.clone(), s.spawn(move || driver.set_color(node, color)))
             })
             .collect();
@@ -210,7 +213,7 @@ fn apply_openrgb(devices: &[&Device], config: &Config) -> Vec<Outcome> {
         .map(|d| {
             let Backend::OpenRgb { name, location } = &d.backend else { unreachable!() };
             let result = match controllers.iter().find(|c| &c.name == name && &c.location == location) {
-                Some(c) => client.set_color(c, config.output_for(&d.id)).map_err(Error::from),
+                Some(c) => client.set_color(c, config.output_for(d)).map_err(Error::from),
                 None => Err(Error::Protocol("no longer available".into())),
             };
             Outcome { device: d.name.clone(), result }

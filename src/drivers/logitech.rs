@@ -87,7 +87,7 @@ impl Driver for HidPpRgb {
             .name_and_kind()
             .unwrap_or_else(|| (format!("Logitech {:04x}", node.product), Kind::Other));
         let name = if name.starts_with("Logitech") { name } else { format!("Logitech {name}") };
-        Some(Probe { id: format!("logitech-{:04x}", node.product), name, kind, priority: 0 })
+        Some(Probe { id: format!("logitech-{:04x}", node.product), vendor: "Logitech", name, kind, priority: 0 })
     }
 
     fn set_color(&self, node: &HidNode, color: Rgb) -> Result<()> {

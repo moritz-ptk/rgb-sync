@@ -6,6 +6,7 @@ mod drivers;
 mod error;
 mod hid;
 mod openrgb;
+mod profiles;
 
 use config::Config;
 use device::{Device, OpenRgbStatus, Outcome};

@@ -4,6 +4,7 @@ use crate::color::{Calibration, Rgb};
 use crate::config::Config;
 use crate::device::{self, Device, OpenRgbStatus, Outcome};
 use crate::openrgb;
+use crate::profiles;
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
 use std::cell::{Cell, RefCell};
@@ -443,7 +444,7 @@ impl App {
             }
         });
 
-        let cal = config.calibration(&device.id);
+        let cal = config.calibration(device);
         let sliders = [
             ("Red", cal.red, 0.0, 100.0),
             ("Green", cal.green, 0.0, 100.0),
@@ -464,22 +465,22 @@ impl App {
             scale
         });
 
-        let reset = adw::ButtonRow::builder().title("Reset calibration").build();
+        let reset = adw::ButtonRow::builder().title("Reset to default").build();
         row.add_row(&reset);
 
         let sliders = Rc::new(sliders);
         for scale in sliders.iter() {
-            let (app, id, sliders) = (self.clone(), device.id.clone(), sliders.clone());
+            let (app, device, sliders) = (self.clone(), device.clone(), sliders.clone());
             scale.connect_value_changed(move |_| {
                 let [r, g, b, s] = sliders.each_ref().map(|s| s.value() / 100.0);
                 let cal = Calibration { red: r, green: g, blue: b, saturation: s };
-                app.config.borrow_mut().set_calibration(&id, cal);
+                app.config.borrow_mut().set_calibration(&device, cal);
                 app.save();
-                app.request_apply(Scope::Device(id.clone()));
+                app.request_apply(Scope::Device(device.id.clone()));
             });
         }
+        let defaults = profiles::default_calibration(&device.vendor, device.kind);
         reset.connect_activated(move |_| {
-            let defaults = Calibration::default();
             let values = [defaults.red, defaults.green, defaults.blue, defaults.saturation];
             for (scale, value) in sliders.iter().zip(values) {
                 scale.set_value(value * 100.0);

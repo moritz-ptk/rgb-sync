@@ -3,6 +3,7 @@
 mod ajazz;
 mod logitech;
 mod msi;
+mod razer;
 
 use crate::color::Rgb;
 use crate::device::Kind;
@@ -12,6 +13,7 @@ use crate::hid::HidNode;
 pub struct Probe {
     /// Stable identifier, used to remember per-device settings.
     pub id: String,
+    pub vendor: &'static str,
     pub name: String,
     pub kind: Kind,
     /// If several hidraw nodes report the same `id`, the highest priority wins
@@ -27,4 +29,10 @@ pub trait Driver: Sync {
     fn set_color(&self, node: &HidNode, color: Rgb) -> Result<()>;
 }
 
-pub static DRIVERS: &[&dyn Driver] = &[&msi::MysticLight185, &logitech::HidPpRgb, &ajazz::Ak820MaxPlus];
+pub static DRIVERS: &[&dyn Driver] = &[
+    &msi::MysticLight185,
+    &logitech::HidPpRgb,
+    &razer::KrakenV3,
+    &razer::Chroma,
+    &ajazz::Ak820MaxPlus,
+];

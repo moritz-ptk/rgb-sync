@@ -1,11 +1,20 @@
 # Give the logged-in user access to the lighting interfaces of supported devices.
-# Input interfaces are deliberately not exposed.
+# Interfaces that carry keystrokes are deliberately not exposed.
+
+SUBSYSTEM!="hidraw", GOTO="rgb_sync_end"
 
 # MSI Mystic Light motherboard controllers
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1462", ATTRS{idProduct}=="7[b-e][0-9a-f][0-9a-f]|1720|3ea4|4459|905d|b926", TAG+="uaccess"
+ATTRS{idVendor}=="1462", ATTRS{idProduct}=="7[b-e][0-9a-f][0-9a-f]|1720|3ea4|4459|905d|b926", TAG+="uaccess"
 
-# Logitech G502 HERO (HID++ interface)
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c08b", DEVPATH=="*:1.1/*", TAG+="uaccess"
+# Logitech G-series, wired (HID++ interface)
+ATTRS{idVendor}=="046d", ATTRS{bInterfaceProtocol}=="01", GOTO="rgb_sync_end"
+ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c[03][0-9a-f][0-9a-f]", DEVPATH=="*:1.1/*", TAG+="uaccess"
 
 # Ajazz AK820 Max Plus, wired and 2.4 GHz dongle (configuration interface)
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1a2c", ATTRS{idProduct}=="a036|8fff", DEVPATH=="*:1.0/*", TAG+="uaccess"
+ATTRS{idVendor}=="1a2c", ATTRS{idProduct}=="a036|8fff", DEVPATH=="*:1.0/*", TAG+="uaccess"
+
+# Razer: control interfaces 0, 2 and 3. Interface 1 and boot keyboard interfaces carry keystrokes.
+ATTRS{idVendor}=="1532", ATTRS{bInterfaceProtocol}=="01", GOTO="rgb_sync_end"
+ATTRS{idVendor}=="1532", DEVPATH=="*:1.[023]/*", TAG+="uaccess"
+
+LABEL="rgb_sync_end"
