@@ -1,0 +1,11 @@
+[Unit]
+Description=OpenRGB SDK server for RGB Sync (localhost only)
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/openrgb --server --server-host 127.0.0.1 --noautoconnect
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

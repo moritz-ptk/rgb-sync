@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=RGB Sync (apply at login)
+Exec=rgb-sync --apply
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

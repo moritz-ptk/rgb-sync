@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=RGB Sync
+Comment=One colour for all your RGB devices
+Exec=rgb-sync
+Icon=dev.rgbsync.RgbSync
+Categories=Settings;HardwareSettings;
+Keywords=RGB;LED;lighting;colour;color;
+StartupNotify=true
