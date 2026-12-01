@@ -2,7 +2,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
 use std::str::FromStr;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Rgb {
     pub r: u8,
     pub g: u8,
@@ -18,6 +18,12 @@ impl Rgb {
 
     pub fn to_array(self) -> [u8; 3] {
         [self.r, self.g, self.b]
+    }
+
+    /// Euclidean distance with channels scaled to 0..=1.
+    pub fn distance(self, other: Rgb) -> f64 {
+        let d = |a: u8, b: u8| (f64::from(a) - f64::from(b)) / 255.0;
+        (d(self.r, other.r).powi(2) + d(self.g, other.g).powi(2) + d(self.b, other.b).powi(2)).sqrt()
     }
 
     /// Scales the HSV saturation by `factor`, keeping hue and value.
@@ -99,6 +105,17 @@ impl Calibration {
         let c = c.saturate(self.saturation);
         let scale = |v: u8, gain: f64| (f64::from(v) * gain.clamp(0.0, 1.0)).round() as u8;
         Rgb::new(scale(c.r, self.red), scale(c.g, self.green), scale(c.b, self.blue))
+    }
+
+    /// Linear blend from `self` (t = 0) to `other` (t = 1).
+    pub fn lerp(&self, other: &Calibration, t: f64) -> Calibration {
+        let f = |a: f64, b: f64| a + (b - a) * t;
+        Calibration {
+            red: f(self.red, other.red),
+            green: f(self.green, other.green),
+            blue: f(self.blue, other.blue),
+            saturation: f(self.saturation, other.saturation),
+        }
     }
 }
 

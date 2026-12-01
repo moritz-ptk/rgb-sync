@@ -3,7 +3,7 @@
 One colour for all your RGB devices, or all of them off. A small GTK 4 / libadwaita app for Linux.
 
 - Pick a colour and apply it to every selected device
-- Per-device calibration (RGB gain and saturation), so different devices actually look the same
+- Per-device, per-colour calibration (RGB gain and saturation), so different devices actually look the same
 - Built-in drivers apply in well under a second, with no daemon
 - Anything else works through [OpenRGB](https://openrgb.org), if installed
 - Settings are reapplied at login

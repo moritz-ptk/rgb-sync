@@ -4,7 +4,6 @@ use crate::color::{Calibration, Rgb};
 use crate::config::Config;
 use crate::device::{self, Device, OpenRgbStatus, Outcome};
 use crate::openrgb;
-use crate::profiles;
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
 use std::cell::{Cell, RefCell};
@@ -55,10 +54,18 @@ struct Widgets {
     apply_spinner: adw::Spinner,
 }
 
+/// Calibration controls of one device row.
+struct Calibrator {
+    device: Device,
+    sliders: Rc<[gtk::Scale; 4]>,
+    reset: adw::ButtonRow,
+}
+
 struct App {
     config: RefCell<Config>,
     devices: RefCell<Vec<Device>>,
     device_rows: RefCell<Vec<gtk::Widget>>,
+    calibrators: RefCell<Vec<Calibrator>>,
     openrgb: Cell<OpenRgbStatus>,
     pending: RefCell<Option<Scope>>,
     apply_timer: RefCell<Option<glib::SourceId>>,
@@ -146,7 +153,7 @@ fn build_window(gtk_app: &adw::Application) {
 
     let devices = adw::PreferencesGroup::builder()
         .title("Devices")
-        .description("Expand a device to calibrate it against the others")
+        .description("Expand a device to calibrate it for the current colour")
         .build();
     let scan_spinner = spinner();
     let rescan = flat_button("view-refresh-symbolic", "Rescan devices");
@@ -190,6 +197,7 @@ fn build_window(gtk_app: &adw::Application) {
         config: RefCell::new(config),
         devices: RefCell::default(),
         device_rows: RefCell::default(),
+        calibrators: RefCell::default(),
         openrgb: Cell::new(device::openrgb_status()),
         pending: RefCell::default(),
         apply_timer: RefCell::default(),
@@ -287,6 +295,7 @@ impl App {
     fn changed(self: &Rc<Self>, scope: Scope) {
         self.save();
         self.refresh_style();
+        self.sync_calibration();
         self.request_apply(scope);
     }
 
@@ -420,6 +429,7 @@ impl App {
     }
 
     fn rebuild_device_rows(self: &Rc<Self>) {
+        self.calibrators.borrow_mut().clear();
         for row in self.device_rows.take() {
             self.w.devices.remove(&row);
         }
@@ -471,7 +481,7 @@ impl App {
         });
 
         let cal = config.calibration(device);
-        let sliders = [
+        let sliders: [gtk::Scale; 4] = [
             ("Red", cal.red, 0.0, 100.0),
             ("Green", cal.green, 0.0, 100.0),
             ("Blue", cal.blue, 0.0, 100.0),
@@ -491,28 +501,51 @@ impl App {
             scale
         });
 
-        let reset = adw::ButtonRow::builder().title("Reset to default").build();
+        let reset = adw::ButtonRow::builder()
+            .title("Reset this colour")
+            .sensitive(config.is_calibrated(device))
+            .build();
         row.add_row(&reset);
 
         let sliders = Rc::new(sliders);
         for scale in sliders.iter() {
-            let (app, device, sliders) = (self.clone(), device.clone(), sliders.clone());
+            let (app, device, sliders, reset) = (self.clone(), device.clone(), sliders.clone(), reset.clone());
             scale.connect_value_changed(move |_| {
+                if app.updating.get() {
+                    return;
+                }
                 let [r, g, b, s] = sliders.each_ref().map(|s| s.value() / 100.0);
                 let cal = Calibration { red: r, green: g, blue: b, saturation: s };
                 app.config.borrow_mut().set_calibration(&device, cal);
+                reset.set_sensitive(true);
                 app.save();
                 app.request_apply(Scope::Device(device.id.clone()));
             });
         }
-        let defaults = profiles::default_calibration(&device.vendor, device.kind);
+        let (app, id) = (self.clone(), device.id.clone());
+        let dev = device.clone();
         reset.connect_activated(move |_| {
-            let values = [defaults.red, defaults.green, defaults.blue, defaults.saturation];
-            for (scale, value) in sliders.iter().zip(values) {
+            app.config.borrow_mut().reset_calibration(&dev);
+            app.save();
+            app.sync_calibration();
+            app.request_apply(Scope::Device(id.clone()));
+        });
+        self.calibrators.borrow_mut().push(Calibrator { device: device.clone(), sliders, reset });
+        row
+    }
+
+    /// Shows each device's calibration for the current colour.
+    fn sync_calibration(&self) {
+        let config = self.config.borrow();
+        self.updating.set(true);
+        for c in self.calibrators.borrow().iter() {
+            let cal = config.calibration(&c.device);
+            for (scale, value) in c.sliders.iter().zip([cal.red, cal.green, cal.blue, cal.saturation]) {
                 scale.set_value(value * 100.0);
             }
-        });
-        row
+            c.reset.set_sensitive(config.is_calibrated(&c.device));
+        }
+        self.updating.set(false);
     }
 
     fn refresh_openrgb_row(&self) {
